@@ -1,0 +1,4 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/m_home" android:title="Penyimpanan" android:icon="@drawable/i_home" android:iconTint="?attr/colorOnSurfaceVariant" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_settings" android:title="Pengaturan" android:icon="@drawable/i_settings" android:iconTint="?attr/colorOnSurfaceVariant" app:showAsAction="ifRoom"/>
+</menu>

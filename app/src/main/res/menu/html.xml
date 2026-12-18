@@ -1,0 +1,4 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/m_refresh" android:title="Muat ulang" android:icon="@drawable/refresh" android:iconTint="?attr/colorOnSurfaceVariant" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_res" android:title="Resolusi" android:icon="@drawable/i_more" android:iconTint="?attr/colorOnSurfaceVariant" app:showAsAction="ifRoom"/>
+</menu>

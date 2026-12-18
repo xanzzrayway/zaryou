@@ -1,0 +1,8 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/m_copy" android:title="Salin" android:icon="@drawable/i_copy" android:iconTint="?attr/colorControlNormal" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_cut" android:title="Pindah" android:icon="@drawable/i_cut" android:iconTint="?attr/colorControlNormal" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_edit" android:title="Ganti nama" android:icon="@drawable/i_edit" android:iconTint="?attr/colorControlNormal" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_zip" android:title="Kompres" android:icon="@drawable/i_zip" android:iconTint="?attr/colorControlNormal" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_del" android:title="Hapus" android:icon="@drawable/i_delete" android:iconTint="?attr/colorControlNormal" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_all" android:title="Pilih semua" app:showAsAction="never"/>
+</menu>

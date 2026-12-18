@@ -1,5 +1,5 @@
-obj/
-lib/
-out/
+build/
+.gradle/
+local.properties
 *.apk
-*.dex
+out/

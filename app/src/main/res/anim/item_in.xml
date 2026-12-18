@@ -1,0 +1,4 @@
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@interpolator/emphasized_decelerate" android:shareInterpolator="true">
+    <alpha android:fromAlpha="0" android:toAlpha="1" android:duration="420"/>
+    <translate android:fromYDelta="14%" android:toYDelta="0" android:duration="420"/>
+</set>
