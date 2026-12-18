@@ -46,7 +46,7 @@ public class MainActivity extends BaseActivity{
   askPerm();load();}
  @Override protected void onSaveInstanceState(@NonNull Bundle o){super.onSaveInstanceState(o);o.putString("dir",dir.getPath());}
  @Override protected void onResume(){super.onResume();
-  if(getSharedPreferences("s",0).getBoolean("dyn",true)!=dynAtCreate){recreate();return;}
+  if(themeChanged()){recreate();return;}
   if(!busy&&sel.isEmpty())load();}
  int lvl(){return pf.getInt("opt",0);}
  boolean an(){return pf.getBoolean("anim",true)&&lvl()<2;}
@@ -57,6 +57,10 @@ public class MainActivity extends BaseActivity{
  String ext(File f){String n=f.getName();int i=n.lastIndexOf('.');return i>0?n.substring(i+1):"";}
  boolean isArc(File f){return f.isFile()&&f.getName().toLowerCase(Locale.ROOT).matches(".*\\.(zip|apk|jar|7z|tar|tgz|gz|bz2|xz)");}
  boolean isHtml(File f){return f.getName().toLowerCase(Locale.ROOT).matches(".*\\.(html?|xhtml)");}
+ boolean isText(File f){if(!f.isFile()||isArc(f)||isHtml(f))return false;String n=f.getName().toLowerCase(Locale.ROOT);
+  if(n.matches("readme|license|licence|makefile|dockerfile|changelog|\\.gitignore|\\.gitattributes|\\.editorconfig|\\.npmrc|\\.env.*"))return true;
+  String x=ext(f).toLowerCase(Locale.ROOT);
+  return x.matches("txt|log|md|markdown|json|json5|xml|ya?ml|csv|tsv|ini|conf|cfg|properties|gradle|java|kt|kts|py|js|mjs|cjs|jsx|ts|tsx|css|scss|less|c|h|cpp|cc|hpp|cs|go|rs|rb|php|sh|bash|zsh|bat|ps1|sql|toml|env|pl|lua|swift|m|mm|vue|svelte|dart|groovy|r|asm|s|proto|graphql|tf|lock");}
 
  void load(){
   files.clear();File[] a=dir.listFiles();
@@ -282,17 +286,18 @@ public class MainActivity extends BaseActivity{
    +"\n\nDiubah\n"+new SimpleDateFormat("dd MMM yyyy, HH:mm").format(new Date(f.lastModified()))+"\n\nAkses\n"+(f.canRead()?"Baca":"-")+(f.canWrite()?", Tulis":"");
   new MaterialAlertDialogBuilder(this).setTitle("Informasi").setMessage(s).setPositiveButton("Tutup",null).show();}
  void fileMenu(final File f){
-  final boolean apk=f.getName().toLowerCase(Locale.ROOT).endsWith(".apk");final String first=isHtml(f)?"Jalankan":isArc(f)?"Ekstrak":"Buka";
+  final boolean apk=f.getName().toLowerCase(Locale.ROOT).endsWith(".apk");final boolean txt=isText(f);final String first=isHtml(f)?"Jalankan":isArc(f)?"Ekstrak":"Buka";
   ArrayList<String> L=new ArrayList<>();ArrayList<Integer> I=new ArrayList<>();
   if(apk){L.add("Install");I.add(R.drawable.i_install);}
-  L.add(first);I.add(isHtml(f)?R.drawable.i_play:isArc(f)?R.drawable.i_extract:R.drawable.i_open);
+  L.add(first);I.add(isHtml(f)?R.drawable.i_play:isArc(f)?R.drawable.i_extract:txt?R.drawable.f_code:R.drawable.i_open);
   String[] n={"Kompres Zip","Kompres 7z","Salin","Ubah nama","Hapus","Informasi"};int[] k={R.drawable.i_zip,R.drawable.i_zip,R.drawable.i_copy,R.drawable.i_edit,R.drawable.i_delete,R.drawable.i_info};
   for(int i=0;i<6;i++){L.add(n[i]);I.add(k[i]);}
   int[] ic=new int[I.size()];for(int i=0;i<ic.length;i++)ic[i]=I.get(i);
   grid(f.getName(),L.toArray(new String[0]),ic,s->{
    final ArrayList<File> one=new ArrayList<>();one.add(f);
    if(s.equals("Install"))install(f);
-   else if(s.equals(first)){if(isHtml(f))startActivity(new Intent(this,HtmlActivity.class).putExtra("path",f.getPath()),ActivityOptions.makeSceneTransitionAnimation(this).toBundle());else if(isArc(f))arcMenu(f);else open(f);}
+   else if(s.equals(first)){if(isHtml(f))startActivity(new Intent(this,HtmlActivity.class).putExtra("path",f.getPath()),ActivityOptions.makeSceneTransitionAnimation(this).toBundle());
+    else if(isArc(f))arcMenu(f);else if(txt)startActivity(new Intent(this,TextActivity.class).putExtra("path",f.getPath()),ActivityOptions.makeSceneTransitionAnimation(this).toBundle());else open(f);}
    else if(s.startsWith("Kompres"))archiveDialog(one,s.endsWith("Zip")?"ZIP":"7Z");
    else if(s.equals("Salin"))hold(one,false);
    else if(s.equals("Ubah nama"))rename(f);

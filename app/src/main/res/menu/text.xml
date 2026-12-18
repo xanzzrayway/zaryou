@@ -1,0 +1,5 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/m_save" android:title="Simpan" android:icon="@drawable/check" android:iconTint="?attr/colorOnSurfaceVariant" app:showAsAction="ifRoom"/>
+    <item android:id="@+id/m_wrap" android:title="Bungkus baris" android:checkable="true" android:checked="true" app:showAsAction="never"/>
+    <item android:id="@+id/m_other" android:title="Buka dengan aplikasi lain" app:showAsAction="never"/>
+</menu>

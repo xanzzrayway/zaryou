@@ -3,6 +3,8 @@ import android.content.SharedPreferences;import android.os.Bundle;import android
 import androidx.appcompat.app.AppCompatDelegate;
 import com.google.android.material.appbar.MaterialToolbar;import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;import com.google.android.material.transition.platform.MaterialSharedAxis;
+import android.graphics.Color;import android.graphics.drawable.GradientDrawable;
+import com.google.android.material.textfield.TextInputEditText;import com.google.android.material.textfield.TextInputLayout;
 import java.util.ArrayList;
 
 public class SettingsActivity extends BaseActivity{
@@ -20,6 +22,8 @@ public class SettingsActivity extends BaseActivity{
   LinearLayout g=grp("Tampilan");
   choice(g,"Tema","theme",new String[]{"Ikuti sistem","Terang","Gelap"},0);
   toggle(g,"Warna dinamis","Warna Material You dari wallpaper (Android 12 ke atas)","dyn",true);
+  toggle(g,"Warna kustom","Pakai satu warna sebagai dasar tema, menimpa warna dinamis saat aktif","customColorOn",false);
+  g.addView(colorRow());
   choice(g,"Ukuran teks","txt",new String[]{"Kecil","Normal","Besar"},1);
   toggle(g,"Tampilan kompak","Daftar file lebih rapat","compact",false);
   toggle(g,"Animasi","Animasi daftar dan tombol","anim",true);
@@ -59,7 +63,28 @@ public class SettingsActivity extends BaseActivity{
  void toggle(LinearLayout g,String title,String desc,final String key,boolean def){
   final MaterialSwitch sw=new MaterialSwitch(this);sw.setChecked(pf.getBoolean(key,def));sw.setClickable(false);
   g.addView(row(title,desc,sw,()->{boolean nv=!sw.isChecked();sw.setChecked(nv);pf.edit().putBoolean(key,nv).apply();
-   if(key.equals("dyn"))sw.postDelayed(this::recreate,350);}));}
+   if(key.equals("dyn")||key.equals("customColorOn"))sw.postDelayed(this::recreate,350);}));}
+ View colorRow(){final GradientDrawable dot=new GradientDrawable();dot.setShape(GradientDrawable.OVAL);dot.setColor(pf.getInt("customColor",0xFF6750A4));
+  android.widget.FrameLayout fr=new android.widget.FrameLayout(this);fr.setBackground(dot);
+  android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(dp(28),dp(28));fr.setLayoutParams(lp);
+  return row("Pilih warna","Warna dasar tampilan aplikasi: tombol, latar, dan aksen",fr,()->colorPicker(dot));}
+ void colorPicker(final GradientDrawable dot){
+  final int[] presets={0xFFF44336,0xFFE91E63,0xFF9C27B0,0xFF673AB7,0xFF3F51B5,0xFF2196F3,0xFF03A9F4,0xFF00BCD4,
+   0xFF009688,0xFF4CAF50,0xFF8BC34A,0xFFCDDC39,0xFFFFC107,0xFFFF9800,0xFF795548,0xFF607D8B,0xFF9E9E9E,0xFF6750A4};
+  final androidx.appcompat.app.AlertDialog[] ref=new androidx.appcompat.app.AlertDialog[1];
+  android.widget.GridLayout grid=new android.widget.GridLayout(this);grid.setColumnCount(6);grid.setPadding(dp(16),dp(16),dp(16),0);
+  for(int c:presets){View v=new View(this);GradientDrawable d=new GradientDrawable();d.setShape(GradientDrawable.OVAL);d.setColor(c);v.setBackground(d);
+   android.widget.GridLayout.LayoutParams glp=new android.widget.GridLayout.LayoutParams();glp.width=dp(40);glp.height=dp(40);glp.setMargins(dp(6),dp(6),dp(6),dp(6));v.setLayoutParams(glp);
+   v.setOnClickListener(x->{applyColor(c,dot);if(ref[0]!=null)ref[0].dismiss();});grid.addView(v);}
+  TextInputLayout til=new TextInputLayout(this,null,com.google.android.material.R.attr.textInputOutlinedStyle);til.setHint("Hex, contoh #6750A4");
+  final TextInputEditText hex=new TextInputEditText(til.getContext());til.addView(hex);
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(grid);
+  LinearLayout.LayoutParams hlp=new LinearLayout.LayoutParams(-1,-2);hlp.setMargins(dp(16),dp(16),dp(16),0);box.addView(til,hlp);
+  androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle("Warna kustom").setView(box).setNegativeButton("Batal",null)
+   .setPositiveButton("Terapkan",(x,w)->{String h=hex.getText().toString().trim();if(h.length()>0){
+     try{applyColor(Color.parseColor(h.startsWith("#")?h:"#"+h),dot);}catch(Exception e){Toast.makeText(this,"Hex tidak valid",Toast.LENGTH_SHORT).show();}}}).show();
+  ref[0]=d;}
+ void applyColor(int c,GradientDrawable dot){dot.setColor(c);pf.edit().putInt("customColor",c).putBoolean("customColorOn",true).apply();recreate();}
  void choice(LinearLayout g,final String title,final String key,final String[] o,int def){final int cur=pf.getInt(key,def);
   final TextView val=text(o[Math.min(cur,o.length-1)],com.google.android.material.R.style.TextAppearance_Material3_LabelLarge,com.google.android.material.R.attr.colorPrimary);
   g.addView(row(title,null,val,()->new MaterialAlertDialogBuilder(this).setTitle(title).setSingleChoiceItems(o,pf.getInt(key,def),(d,w)->{
