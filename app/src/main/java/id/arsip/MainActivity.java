@@ -9,6 +9,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;import com.
 import com.google.android.material.progressindicator.LinearProgressIndicator;import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.transition.platform.MaterialSharedAxis;
+import com.google.android.material.chip.Chip;import com.google.android.material.chip.ChipGroup;
 import java.io.File;import java.text.SimpleDateFormat;import java.util.*;
 
 public class MainActivity extends BaseActivity{
@@ -16,7 +17,7 @@ public class MainActivity extends BaseActivity{
  interface Job{void run()throws Exception;}
  SharedPreferences pf;final File root=Environment.getExternalStorageDirectory();File dir=root;
  final ArrayList<File> files=new ArrayList<>(),sel=new ArrayList<>(),clip=new ArrayList<>();boolean cut,busy;
- RecyclerView rv;FileAdapter ad;CollapsingToolbarLayout ctl;MaterialToolbar tb;FloatingActionButton fab;ExtendedFloatingActionButton pasteFab;ActionMode am;
+ RecyclerView rv;FileAdapter ad;MaterialToolbar tb;FloatingActionButton fab;ExtendedFloatingActionButton pasteFab;boolean quiet;
 
  @Override protected void onCreate(Bundle b){
   super.onCreate(b);pf=getSharedPreferences("s",0);
@@ -28,20 +29,20 @@ public class MainActivity extends BaseActivity{
   else if(st==1)dir=new File(root,"Download");else if(st==2)dir=new File(pf.getString("last",root.getPath()));
   if(!dir.isDirectory())dir=root;
   tune();
-  ctl=findViewById(R.id.ctl);tb=findViewById(R.id.tb);fab=findViewById(R.id.fab);pasteFab=findViewById(R.id.pasteFab);rv=findViewById(R.id.rv);
+  tb=findViewById(R.id.tb);fab=findViewById(R.id.fab);pasteFab=findViewById(R.id.pasteFab);rv=findViewById(R.id.rv);
   rv.setLayoutManager(new LinearLayoutManager(this));ad=new FileAdapter();rv.setAdapter(ad);
   rv.addOnScrollListener(new RecyclerView.OnScrollListener(){public void onScrolled(@NonNull RecyclerView r,int dx,int dy){
-   if(am!=null)return;if(dy>8){fab.hide();pasteFab.hide();}else if(dy<-8||!r.canScrollVertically(-1)){fab.show();if(!clip.isEmpty())pasteFab.show();}}});
-  tb.inflateMenu(R.menu.main);
-  tb.setNavigationOnClickListener(v->up());
+   if(!sel.isEmpty())return;if(dy>8){fab.hide();pasteFab.hide();}else if(dy<-8||!r.canScrollVertically(-1)){fab.show();if(!clip.isEmpty())pasteFab.show();}}});
+    tb.setNavigationOnClickListener(v->{if(!sel.isEmpty())clearSel();else up();});
   tb.setOnMenuItemClickListener(it->{int id=it.getItemId();
+   if(!sel.isEmpty())return selAct(id);
    if(id==R.id.m_home){dir=root;load();}
    else if(id==R.id.m_settings)startActivity(new Intent(this,SettingsActivity.class),ActivityOptions.makeSceneTransitionAnimation(this).toBundle());
    return true;});
-  fab.setOnClickListener(v->grid("Buat baru",new String[]{"Buat file","Buat folder"},new int[]{R.drawable.newfile,R.drawable.newdir},s->create(s.equals("Buat folder"))));
+  fab.setOnClickListener(v->grid("Buat baru",new String[]{"Buat file","Buat folder","Buat Zip"},new int[]{R.drawable.newfile,R.drawable.newdir,R.drawable.i_zip},s->{if(s.equals("Buat Zip"))pickArchive();else create(s.equals("Buat folder"));}));
   pasteFab.setOnClickListener(v->paste());
   getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){public void handleOnBackPressed(){
-   if(am!=null)am.finish();else if(!dir.equals(root))up();else{setEnabled(false);getOnBackPressedDispatcher().onBackPressed();}}});
+   if(!sel.isEmpty())clearSel();else if(!dir.equals(root))up();else{setEnabled(false);getOnBackPressedDispatcher().onBackPressed();}}});
   askPerm();load();}
  @Override protected void onSaveInstanceState(@NonNull Bundle o){super.onSaveInstanceState(o);o.putString("dir",dir.getPath());}
  @Override protected void onResume(){super.onResume();
@@ -66,14 +67,11 @@ public class MainActivity extends BaseActivity{
    int c=0;if(by==1)c=Long.compare(x.length(),y.length());else if(by==2)c=Long.compare(x.lastModified(),y.lastModified());else if(by==3)c=ext(x).compareToIgnoreCase(ext(y));
    if(c==0)c=x.getName().compareToIgnoreCase(y.getName());return asc?c:-c;});
   pf.edit().putString("last",dir.getPath()).apply();
-  boolean rt=dir.equals(root);ctl.setTitle(rt?"Arsip":dir.getName());
-  tb.setNavigationIcon(rt?null:getDrawable(R.drawable.i_back));
-  if(!rt)tb.setNavigationIconTint(Util.color(this,com.google.android.material.R.attr.colorOnSurface));
-  tb.getMenu().findItem(R.id.m_home).setVisible(!rt);
+  bar();
   rv.setLayoutAnimation(an()?AnimationUtils.loadLayoutAnimation(this,R.anim.layout_list):null);
   ad.notifyDataSetChanged();if(an())rv.scheduleLayoutAnimation();
   updateFabs();}
- void updateFabs(){if(am!=null){fab.hide();pasteFab.hide();return;}fab.show();if(clip.isEmpty())pasteFab.hide();else{pasteFab.setText("Tempel ("+clip.size()+")");pasteFab.show();}}
+ void updateFabs(){if(!sel.isEmpty()){fab.hide();pasteFab.hide();return;}fab.show();if(clip.isEmpty())pasteFab.hide();else{pasteFab.setText("Tempel ("+clip.size()+")");pasteFab.show();}}
 
  int iconFor(File f){String n=f.getName().toLowerCase(Locale.ROOT);
   if(f.isDirectory()){
@@ -120,19 +118,23 @@ public class MainActivity extends BaseActivity{
    v.sub.setText(sb);v.sub.setTextColor(fv);v.sub.setVisibility(sb.length()>0?View.VISIBLE:View.GONE);
    v.row.setOnClickListener(x->click(f));v.row.setOnLongClickListener(x->{toggle(f);return true;});}}
  void click(File f){if(!sel.isEmpty())toggle(f);else if(f.isDirectory()){dir=f;load();}else fileMenu(f);}
- void toggle(File f){if(!sel.remove(f))sel.add(f);
-  if(sel.isEmpty()){if(am!=null)am.finish();}else if(am==null)am=startSupportActionMode(cb);else am.invalidate();
-  ad.notifyDataSetChanged();updateFabs();}
- final ActionMode.Callback cb=new ActionMode.Callback(){
-  public boolean onCreateActionMode(ActionMode m,Menu menu){m.getMenuInflater().inflate(R.menu.select,menu);return true;}
-  public boolean onPrepareActionMode(ActionMode m,Menu menu){menu.findItem(R.id.m_edit).setVisible(sel.size()==1);m.setTitle(sel.size()+" dipilih");return true;}
-  public boolean onActionItemClicked(ActionMode m,MenuItem it){int id=it.getItemId();final ArrayList<File> t=new ArrayList<>(sel);
-   if(id==R.id.m_copy){hold(t,false);m.finish();}else if(id==R.id.m_cut){hold(t,true);m.finish();}
-   else if(id==R.id.m_edit){m.finish();rename(t.get(0));}else if(id==R.id.m_zip){m.finish();compressDialog(t);}
-   else if(id==R.id.m_del){m.finish();confirmDelete(t);}
-   else if(id==R.id.m_all){sel.clear();sel.addAll(files);m.invalidate();ad.notifyDataSetChanged();}
-   return true;}
-  public void onDestroyActionMode(ActionMode m){am=null;sel.clear();ad.notifyDataSetChanged();updateFabs();}};
+ void toggle(File f){if(!sel.remove(f))sel.add(f);bar();ad.notifyDataSetChanged();updateFabs();}
+ void clearSel(){sel.clear();bar();ad.notifyDataSetChanged();updateFabs();}
+ void bar(){boolean rt=dir.equals(root),s=!sel.isEmpty();
+  tb.getMenu().clear();tb.inflateMenu(s?R.menu.select:R.menu.main);
+  tb.setTitle(s?sel.size()+" dipilih":rt?"Arsip":dir.getName());
+  if(s)tb.setNavigationIcon(R.drawable.close);else if(rt)tb.setNavigationIcon(null);else tb.setNavigationIcon(R.drawable.i_back);
+  tb.setNavigationIconTint(Util.color(this,com.google.android.material.R.attr.colorOnSurface));
+  android.graphics.drawable.Drawable mo=getDrawable(R.drawable.i_more).mutate();mo.setTint(Util.color(this,com.google.android.material.R.attr.colorOnSurfaceVariant));tb.setOverflowIcon(mo);
+  if(s)tb.getMenu().findItem(R.id.m_edit).setVisible(sel.size()==1);else tb.getMenu().findItem(R.id.m_home).setVisible(!rt);}
+ boolean selAct(int id){final ArrayList<File> t=new ArrayList<>(sel);
+  if(id==R.id.m_copy){clearSel();hold(t,false);}
+  else if(id==R.id.m_cut){clearSel();hold(t,true);}
+  else if(id==R.id.m_edit){clearSel();rename(t.get(0));}
+  else if(id==R.id.m_zip){clearSel();compressDialog(t);}
+  else if(id==R.id.m_del){clearSel();confirmDelete(t);}
+  else if(id==R.id.m_all){sel.clear();sel.addAll(files);bar();ad.notifyDataSetChanged();}
+  return true;}
  void hold(ArrayList<File> t,boolean c){clip.clear();clip.addAll(t);cut=c;updateFabs();snack(clip.size()+" item "+(c?"dipindah":"disalin")+". Buka folder tujuan lalu tekan Tempel");}
 
  // ---------- komponen Material 3 ----------
@@ -177,7 +179,7 @@ public class MainActivity extends BaseActivity{
   final androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle(name+"…").setView(box).setCancelable(false).show();
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   new Thread(()->{String err=null;try{j.run();}catch(Throwable e){err=e.getMessage()==null?e.toString():e.getMessage();}
-   final String m=err;runOnUiThread(()->{busy=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);d.dismiss();load();snack(m==null?"Selesai":"Gagal: "+m);});}).start();}
+   final String m=err;runOnUiThread(()->{busy=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);d.dismiss();load();if(quiet)quiet=false;else snack(m==null?"Selesai":"Gagal: "+m);});}).start();}
 
  // ---------- aksi file ----------
  void create(final boolean folder){ask(folder?"Folder baru":"File baru","","Nama",s->{
@@ -189,10 +191,27 @@ public class MainActivity extends BaseActivity{
   if(!pf.getBoolean("confirm",true))job("Menghapus",j);else confirmDel(t.size()==1?t.get(0).getName():t.size()+" item",j);}
  void paste(){final ArrayList<File> t=new ArrayList<>(clip);final File to=dir;final boolean mv=cut;clip.clear();updateFabs();
   job(mv?"Memindahkan":"Menyalin",()->{for(File f:t)Ops.copy(f,to,mv);});}
- void compressDialog(final ArrayList<File> t){final File to=dir;final String[] fm={"ZIP","7Z","TAR.GZ","TAR.XZ"};
-  new MaterialAlertDialogBuilder(this).setTitle("Format arsip").setItems(fm,(d,i)->{final String fmt=fm[i];
-   ask("Nama arsip",t.get(0).getName(),"Nama",n->{if(!valid(n)){snack("Nama tidak valid");return;}
-    job("Mengompres",()->Ops.compress(t,Ops.unique(to,n+"."+fmt.toLowerCase(Locale.ROOT)),fmt));});}).show();}
+ static final String[] FMT={"ZIP","7Z","TAR","TAR.GZ","TAR.BZ2","TAR.XZ","JAR","GZ","BZ2","XZ"};
+ void compressDialog(final ArrayList<File> t){archiveDialog(t,"ZIP");}
+ void pickArchive(){
+  if(files.isEmpty()){snack("Folder kosong");return;}
+  final String[] nm=new String[files.size()];final boolean[] ck=new boolean[nm.length];
+  for(int i=0;i<nm.length;i++)nm[i]=files.get(i).getName()+(files.get(i).isDirectory()?"/":"");
+  new MaterialAlertDialogBuilder(this).setTitle("Pilih isi arsip").setMultiChoiceItems(nm,ck,(d,i,c)->ck[i]=c)
+   .setNegativeButton("Batal",null).setPositiveButton("Lanjut",(d,w)->{ArrayList<File> t=new ArrayList<>();
+    for(int i=0;i<ck.length;i++)if(ck[i])t.add(files.get(i));
+    if(t.isEmpty())snack("Belum ada yang dipilih");else archiveDialog(t,"ZIP");}).show();}
+ void archiveDialog(final ArrayList<File> t,String pre){
+  final File to=dir;final boolean one=t.size()==1&&t.get(0).isFile();
+  View v=getLayoutInflater().inflate(R.layout.dialog_archive,null);
+  final TextInputEditText nm=v.findViewById(R.id.aNameE);final ChipGroup g=v.findViewById(R.id.aFmt);
+  nm.setText(t.size()==1?t.get(0).getName():dir.getName());
+  for(String f:FMT){Chip c=(Chip)getLayoutInflater().inflate(R.layout.chip_fmt,g,false);c.setId(View.generateViewId());c.setText(f);c.setTag(f);
+   c.setEnabled(one||!(f.equals("GZ")||f.equals("BZ2")||f.equals("XZ")));g.addView(c);if(f.equals(pre))c.setChecked(true);}
+  new MaterialAlertDialogBuilder(this).setTitle("Buat arsip").setView(v).setNegativeButton("Batal",null)
+   .setPositiveButton("Buat",(d,w)->{String n=nm.getText().toString().trim();Chip c=g.findViewById(g.getCheckedChipId());
+    if(c==null||!valid(n)){snack("Nama atau format tidak valid");return;}final String fmt=(String)c.getTag();
+    job("Mengompres",()->Ops.compress(t,Ops.unique(to,n+"."+fmt.toLowerCase(Locale.ROOT)),fmt));}).show();}
  void arcMenu(final File f){final String[] o={"Ekstrak ke folder baru","Ekstrak di sini","Lihat isi","Buka dengan aplikasi lain"};
   new MaterialAlertDialogBuilder(this).setTitle(f.getName()).setItems(o,(d,i)->{
    if(i==3)open(f);else if(i==2)unpack(f,null,"");
@@ -200,9 +219,17 @@ public class MainActivity extends BaseActivity{
  void unpack(final File f,final File to,final String pw){final ArrayList<String> names=new ArrayList<>();
   job(to==null?"Membaca arsip":"Mengekstrak",()->{
    try{Ops.extract(f,to,pw,names);}catch(org.apache.commons.compress.PasswordRequiredException e){
-    runOnUiThread(()->ask("Sandi 7z","","Sandi",s->unpack(f,to,s)));return;}
+    quiet=true;runOnUiThread(()->askPw(f,to,"Arsip ini diberi sandi"));return;}
+   catch(java.io.IOException e){if(pw.length()>0&&f.getName().toLowerCase(Locale.ROOT).endsWith(".7z")){quiet=true;runOnUiThread(()->askPw(f,to,"Sandi salah atau arsip rusak, coba lagi"));return;}throw e;}
    if(to!=null&&pf.getBoolean("delarc",false))f.delete();
    if(to==null)runOnUiThread(()->new MaterialAlertDialogBuilder(this).setTitle(names.size()+" item").setItems(names.toArray(new String[0]),null).setPositiveButton("Tutup",null).show());});}
+ void askPw(final File f,final File to,String msg){
+  TextInputLayout til=new TextInputLayout(this,null,com.google.android.material.R.attr.textInputOutlinedStyle);til.setHint("Sandi");
+  final TextInputEditText e=new TextInputEditText(til.getContext());e.setSingleLine();
+  e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);til.addView(e);til.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
+  FrameLayout box=new FrameLayout(this);box.setPadding(Util.dp(this,24),Util.dp(this,8),Util.dp(this,24),0);box.addView(til);
+  new MaterialAlertDialogBuilder(this).setTitle("Sandi 7z").setMessage(msg).setView(box).setNegativeButton("Batal",null)
+   .setPositiveButton("Buka",(d,w)->unpack(f,to,e.getText().toString())).show();e.requestFocus();}
  void info(File f){String n=f.getName(),x=n.lastIndexOf('.')>0?n.substring(n.lastIndexOf('.')+1).toLowerCase(Locale.ROOT):"";String m=MimeTypeMap.getSingleton().getMimeTypeFromExtension(x);
   String s="Nama\n"+n+"\n\nLokasi\n"+f.getParent()+"\n\nUkuran\n"+Util.size(f.length())+" ("+f.length()+" byte)\n\nJenis\n"+(m==null?"Tidak diketahui":m)
    +"\n\nDiubah\n"+new SimpleDateFormat("dd MMM yyyy, HH:mm").format(new Date(f.lastModified()))+"\n\nAkses\n"+(f.canRead()?"Baca":"-")+(f.canWrite()?", Tulis":"");
@@ -219,9 +246,7 @@ public class MainActivity extends BaseActivity{
    final ArrayList<File> one=new ArrayList<>();one.add(f);
    if(s.equals("Install"))install(f);
    else if(s.equals(first)){if(isHtml(f))startActivity(new Intent(this,HtmlActivity.class).putExtra("path",f.getPath()),ActivityOptions.makeSceneTransitionAnimation(this).toBundle());else if(isArc(f))arcMenu(f);else open(f);}
-   else if(s.startsWith("Kompres")){final boolean z=s.endsWith("Zip");final File to=dir;
-    ask("Nama arsip",f.getName(),"Nama",nm->{if(!valid(nm)){snack("Nama tidak valid");return;}
-     job("Mengompres",()->Ops.compress(one,Ops.unique(to,nm+(z?".zip":".7z")),z?"ZIP":"7Z"));});}
+   else if(s.startsWith("Kompres"))archiveDialog(one,s.endsWith("Zip")?"ZIP":"7Z");
    else if(s.equals("Salin"))hold(one,false);
    else if(s.equals("Ubah nama"))rename(f);
    else if(s.equals("Hapus"))confirmDelete(one);

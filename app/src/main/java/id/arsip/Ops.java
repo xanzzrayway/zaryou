@@ -44,7 +44,17 @@ class Ops{
 
  static void collect(File f,String name,Map<String,File> m){if(link(f))return;
   if(f.isDirectory()){m.put(name+"/",f);File[] a=f.listFiles();if(a!=null)for(File c:a)collect(c,name+"/"+c.getName(),m);}else m.put(name,f);}
+ static void single(List<File> src,File dest,String fmt)throws Exception{
+  if(src.size()!=1||!src.get(0).isFile())throw new IOException("Format "+fmt+" hanya untuk satu file");
+  boolean ok=false;
+  try{OutputStream o=new BufferedOutputStream(new FileOutputStream(dest));OutputStream cs;
+   if(fmt.equals("GZ")){GzipParameters gp=new GzipParameters();if(fast)gp.setCompressionLevel(1);cs=new GzipCompressorOutputStream(o,gp);}
+   else if(fmt.equals("BZ2"))cs=new BZip2CompressorOutputStream(o);else cs=fast?new XZCompressorOutputStream(o,1):new XZCompressorOutputStream(o);
+   try(InputStream i=new FileInputStream(src.get(0))){pipe(i,cs);}finally{cs.close();}
+   ok=true;}finally{if(!ok)dest.delete();}}
  static void compress(List<File> src,File dest,String fmt)throws Exception{
+  if(fmt.equals("GZ")||fmt.equals("BZ2")||fmt.equals("XZ")){single(src,dest,fmt);return;}
+  final boolean zp=fmt.equals("ZIP")||fmt.equals("JAR");
   Map<String,File> m=new LinkedHashMap<String,File>();for(File f:src)collect(f,f.getName(),m);boolean ok=false;
   try{
    if(fmt.equals("7Z")){try(SevenZOutputFile z=new SevenZOutputFile(dest)){if(fast)z.setContentMethods(Arrays.asList(new SevenZMethodConfiguration(SevenZMethod.LZMA2,new org.tukaani.xz.LZMA2Options(1))));for(Map.Entry<String,File> e:m.entrySet()){
@@ -52,12 +62,12 @@ class Ops{
       if(f.isFile())try(InputStream i=new FileInputStream(f)){byte[] b=new byte[BUF];int k;while((k=i.read(b))>0)z.write(b,0,k);}z.closeArchiveEntry();}}}
    else{OutputStream o=new BufferedOutputStream(new FileOutputStream(dest));
     ArchiveOutputStream z;
-    if(fmt.equals("ZIP")){ZipArchiveOutputStream zz=new ZipArchiveOutputStream(o);if(fast)zz.setLevel(1);z=zz;}
-    else{OutputStream cs;if(fmt.endsWith("GZ")){GzipParameters gp=new GzipParameters();if(fast)gp.setCompressionLevel(1);cs=new GzipCompressorOutputStream(o,gp);}else cs=fast?new XZCompressorOutputStream(o,1):new XZCompressorOutputStream(o);
+    if(zp){ZipArchiveOutputStream zz=new ZipArchiveOutputStream(o);if(fast)zz.setLevel(1);z=zz;}
+    else{OutputStream cs;if(fmt.endsWith("GZ")){GzipParameters gp=new GzipParameters();if(fast)gp.setCompressionLevel(1);cs=new GzipCompressorOutputStream(o,gp);}else if(fmt.endsWith("BZ2"))cs=new BZip2CompressorOutputStream(o);else if(fmt.endsWith("XZ"))cs=fast?new XZCompressorOutputStream(o,1):new XZCompressorOutputStream(o);else cs=o;
      TarArchiveOutputStream t=new TarArchiveOutputStream(cs,"UTF-8");
      t.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX);t.setBigNumberMode(TarArchiveOutputStream.BIGNUMBER_POSIX);z=t;}
     try{for(Map.Entry<String,File> e:m.entrySet()){File f=e.getValue();
-      ArchiveEntry en=fmt.equals("ZIP")?new ZipArchiveEntry(f,e.getKey()):new TarArchiveEntry(f,e.getKey());
+      ArchiveEntry en=zp?new ZipArchiveEntry(f,e.getKey()):new TarArchiveEntry(f,e.getKey());
       z.putArchiveEntry(en);if(f.isFile())try(InputStream i=new FileInputStream(f)){pipe(i,z);}z.closeArchiveEntry();}
     }finally{z.close();}}
    ok=true;}finally{if(!ok)dest.delete();}}
