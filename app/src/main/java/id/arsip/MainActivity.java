@@ -10,7 +10,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator;imp
 import com.google.android.material.textfield.TextInputEditText;import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.transition.platform.MaterialSharedAxis;
 import com.google.android.material.chip.Chip;import com.google.android.material.chip.ChipGroup;
-import java.io.File;import java.text.SimpleDateFormat;import java.util.*;
+import java.io.File;import java.text.SimpleDateFormat;import java.util.*;import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends BaseActivity{
  interface Str{void ok(String s);}
@@ -229,7 +229,54 @@ public class MainActivity extends BaseActivity{
   e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);til.addView(e);til.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
   FrameLayout box=new FrameLayout(this);box.setPadding(Util.dp(this,24),Util.dp(this,8),Util.dp(this,24),0);box.addView(til);
   new MaterialAlertDialogBuilder(this).setTitle("Sandi 7z").setMessage(msg).setView(box).setNegativeButton("Batal",null)
+   .setNeutralButton("Temukan sandi",(d,w)->crackDialog(f,to))
    .setPositiveButton("Buka",(d,w)->unpack(f,to,e.getText().toString())).show();e.requestFocus();}
+ static final String[] PW_COMMON={"123456","password","12345678","qwerty","123456789","12345","1234","111111","1234567","dragon",
+  "123123","baseball","iloveyou","trustno1","sunshine","master","welcome","shadow","ashley","football",
+  "jesus","michael","ninja","mustang","password1","000000","abc123","11111111","1qaz2wsx","qwertyuiop",
+  "admin","administrator","letmein","login","princess","monkey","starwars","freedom","whatever","superman",
+  "charlie","donald","1q2w3e4r","hello","password123","zxcvbnm","1111","2222","9999","0000"};
+ void crackDialog(final File f,final File to){
+  final AtomicBoolean stop=new AtomicBoolean(false);
+  final TextView st=new TextView(this);st.setText("Menyiapkan…");st.setPadding(Util.dp(this,24),Util.dp(this,16),Util.dp(this,24),Util.dp(this,8));
+  LinearProgressIndicator p=new LinearProgressIndicator(this);p.setIndeterminate(true);p.setPadding(Util.dp(this,24),0,Util.dp(this,24),Util.dp(this,8));
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(st);box.addView(p);
+  final androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle("Mencari sandi").setView(box).setCancelable(false)
+   .setNegativeButton("Berhenti",(x,w)->stop.set(true)).show();
+  new Thread(()->{
+   String found=null;
+   for(String w:PW_COMMON){if(stop.get())break;try{if(Ops.tryPw(f,w)){found=w;break;}}catch(Exception ex){}}
+   if(found==null)for(int i=0;i<10000&&found==null&&!stop.get();i++){final int fi=i;
+    if(i%40==0)runOnUiThread(()->st.setText("Mencoba PIN 4 digit… ("+fi+"/10000)"));
+    try{String w=String.format(Locale.ROOT,"%04d",i);if(Ops.tryPw(f,w)){found=w;break;}}catch(Exception ex){}}
+   final String fw=found;final boolean st2=stop.get();
+   runOnUiThread(()->{if(d.isShowing())d.dismiss();
+    if(fw!=null){snack("Sandi ditemukan: "+fw);unpack(f,to,fw);}
+    else if(st2)snack("Pencarian dihentikan");
+    else offerLonger(f,to);});
+  }).start();}
+ void offerLonger(final File f,final File to){
+  new MaterialAlertDialogBuilder(this).setTitle("Belum ditemukan")
+   .setMessage("Sandi tidak ada di daftar umum atau PIN 4 digit. Lanjutkan ke PIN 6 digit? Ini bisa makan waktu lama dan bisa dihentikan kapan saja.")
+   .setNegativeButton("Batal",null).setPositiveButton("Lanjutkan",(d,w)->crackLonger(f,to)).show();}
+ void crackLonger(final File f,final File to){
+  final AtomicBoolean stop=new AtomicBoolean(false);
+  final TextView st=new TextView(this);st.setText("Menyiapkan…");st.setPadding(Util.dp(this,24),Util.dp(this,16),Util.dp(this,24),Util.dp(this,8));
+  LinearProgressIndicator p=new LinearProgressIndicator(this);p.setIndeterminate(true);p.setPadding(Util.dp(this,24),0,Util.dp(this,24),Util.dp(this,8));
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(st);box.addView(p);
+  final androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle("Mencari sandi").setView(box).setCancelable(false)
+   .setNegativeButton("Berhenti",(x,w)->stop.set(true)).show();
+  new Thread(()->{
+   String found=null;
+   for(int i=0;i<1000000&&found==null&&!stop.get();i++){final int fi=i;
+    if(i%500==0)runOnUiThread(()->st.setText("Mencoba PIN 6 digit… ("+fi+"/1.000.000)"));
+    try{String w=String.format(Locale.ROOT,"%06d",i);if(Ops.tryPw(f,w)){found=w;break;}}catch(Exception ex){}}
+   final String fw=found;final boolean st2=stop.get();
+   runOnUiThread(()->{if(d.isShowing())d.dismiss();
+    if(fw!=null){snack("Sandi ditemukan: "+fw);unpack(f,to,fw);}
+    else if(st2)snack("Pencarian dihentikan");
+    else snack("Sandi tidak ditemukan");});
+  }).start();}
  void info(File f){String n=f.getName(),x=n.lastIndexOf('.')>0?n.substring(n.lastIndexOf('.')+1).toLowerCase(Locale.ROOT):"";String m=MimeTypeMap.getSingleton().getMimeTypeFromExtension(x);
   String s="Nama\n"+n+"\n\nLokasi\n"+f.getParent()+"\n\nUkuran\n"+Util.size(f.length())+" ("+f.length()+" byte)\n\nJenis\n"+(m==null?"Tidak diketahui":m)
    +"\n\nDiubah\n"+new SimpleDateFormat("dd MMM yyyy, HH:mm").format(new Date(f.lastModified()))+"\n\nAkses\n"+(f.canRead()?"Baca":"-")+(f.canWrite()?", Tulis":"");

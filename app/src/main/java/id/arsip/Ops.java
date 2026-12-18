@@ -27,6 +27,13 @@ class Ops{
   if(isDir){f.mkdirs();return;}
   File p=f.getParentFile();p.mkdirs();f=unique(p,f.getName());
   try(OutputStream o=new FileOutputStream(f)){pipe(in,o);}}
+ static boolean tryPw(File a,String pw)throws IOException{
+  try(SevenZFile z=pw.length()>0?new SevenZFile(a,pw.getBytes("UTF-16LE")):new SevenZFile(a)){
+   SevenZArchiveEntry e;while((e=z.getNextEntry())!=null){
+    if(!e.isDirectory()){byte[] b=new byte[4096];int t=0,n;while(t<b.length&&(n=z.read(b,t,b.length-t))>0)t+=n;break;}}
+   return true;
+  }catch(org.apache.commons.compress.PasswordRequiredException ex){return false;}
+  catch(IOException ex){return false;}}
  static void extract(File a,File to,String pw,List<String> names)throws Exception{
   String n=a.getName().toLowerCase(Locale.ROOT);if(to!=null)to.mkdirs();
   if(n.matches(".*\\.(zip|apk|jar)")){try(ZipFile z=new ZipFile(a)){for(ZipArchiveEntry e:Collections.list(z.getEntries())){
