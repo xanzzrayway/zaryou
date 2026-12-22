@@ -126,7 +126,7 @@ public class MainActivity extends BaseActivity{
  void clearSel(){sel.clear();bar();ad.notifyDataSetChanged();updateFabs();}
  void bar(){boolean rt=dir.equals(root),s=!sel.isEmpty();
   tb.getMenu().clear();tb.inflateMenu(s?R.menu.select:R.menu.main);
-  tb.setTitle(s?sel.size()+" dipilih":rt?"Arsip":dir.getName());
+  tb.setTitle(s?sel.size()+" dipilih":rt?getString(R.string.app_name):dir.getName());
   if(s)tb.setNavigationIcon(R.drawable.close);else if(rt)tb.setNavigationIcon(null);else tb.setNavigationIcon(R.drawable.i_back);
   tb.setNavigationIconTint(Util.color(this,com.google.android.material.R.attr.colorOnSurface));
   android.graphics.drawable.Drawable mo=getDrawable(R.drawable.i_more).mutate();mo.setTint(Util.color(this,com.google.android.material.R.attr.colorOnSurfaceVariant));tb.setOverflowIcon(mo);

@@ -47,7 +47,7 @@ public class SettingsActivity extends BaseActivity{
   g=grp("Lainnya");
   g.addView(row("Atur ulang pengaturan","Kembalikan semua ke bawaan",null,()->{pf.edit().clear().apply();
    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);recreate();}));
-  g.addView(row("Tentang","Arsip 3.0 · Material 3",null,null));
+  g.addView(row("Tentang",getString(R.string.app_name)+" 3.0 · Material 3",null,null));
   for(LinearLayout x:groups){int c=x.getChildCount();for(int i=0;i<c;i++){View v=x.getChildAt(i);
    v.setBackground(Util.seg(this,attr(com.google.android.material.R.attr.colorSurfaceContainer),i,c));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(1),0,dp(1));v.setLayoutParams(lp);}}}
