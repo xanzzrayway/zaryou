@@ -237,14 +237,14 @@ public class MainActivity extends BaseActivity{
  void archiveDialog(final ArrayList<File> t,String pre){
   final File to=dir;final boolean one=t.size()==1&&t.get(0).isFile();
   View v=getLayoutInflater().inflate(R.layout.dialog_archive,null);
-  final TextInputEditText nm=v.findViewById(R.id.aNameE);final ChipGroup g=v.findViewById(R.id.aFmt);
+  final TextInputEditText nm=v.findViewById(R.id.aNameE);final ChipGroup g=v.findViewById(R.id.aFmt);final TextInputEditText pwE=v.findViewById(R.id.aPwE);
   nm.setText(t.size()==1?t.get(0).getName():dir.getName());
   for(String f:FMT){Chip c=(Chip)getLayoutInflater().inflate(R.layout.chip_fmt,g,false);c.setId(View.generateViewId());c.setText(f);c.setTag(f);
    c.setEnabled(one||!(f.equals("GZ")||f.equals("BZ2")||f.equals("XZ")));g.addView(c);if(f.equals(pre))c.setChecked(true);}
   new MaterialAlertDialogBuilder(this).setTitle("Buat arsip").setView(v).setNegativeButton("Batal",null)
    .setPositiveButton("Buat",(d,w)->{String n=nm.getText().toString().trim();Chip c=g.findViewById(g.getCheckedChipId());
-    if(c==null||!valid(n)){snack("Nama atau format tidak valid");return;}final String fmt=(String)c.getTag();
-    job("Mengompres",()->Ops.compress(t,Ops.unique(to,n+"."+fmt.toLowerCase(Locale.ROOT)),fmt));}).show();}
+    if(c==null||!valid(n)){snack("Nama atau format tidak valid");return;}final String fmt=(String)c.getTag();final String pw=pwE.getText().toString();
+    job("Mengompres",()->{if(fmt.equals("ZIP")&&pw.length()>0)Ops.compressZipPw(t,Ops.unique(to,n+".zip"),pw);else Ops.compress(t,Ops.unique(to,n+"."+fmt.toLowerCase(Locale.ROOT)),fmt);});}).show();}
  void arcMenu(final File f){final String[] o={"Ekstrak ke folder baru","Ekstrak di sini","Lihat isi","Buka dengan aplikasi lain"};
   new MaterialAlertDialogBuilder(this).setTitle(f.getName()).setItems(o,(d,i)->{
    if(i==3)open(f);else if(i==2)unpack(f,null,"");
@@ -253,7 +253,7 @@ public class MainActivity extends BaseActivity{
   job(to==null?"Membaca arsip":"Mengekstrak",()->{
    try{Ops.extract(f,to,pw,names);}catch(org.apache.commons.compress.PasswordRequiredException e){
     quiet=true;runOnUiThread(()->askPw(f,to,"Arsip ini diberi sandi"));return;}
-   catch(java.io.IOException e){if(pw.length()>0&&f.getName().toLowerCase(Locale.ROOT).endsWith(".7z")){quiet=true;runOnUiThread(()->askPw(f,to,"Sandi salah atau arsip rusak, coba lagi"));return;}throw e;}
+   catch(java.io.IOException e){if(pw.length()>0&&f.getName().toLowerCase(Locale.ROOT).matches(".*\\.(7z|zip|apk|jar)")){quiet=true;runOnUiThread(()->askPw(f,to,"Sandi salah atau arsip rusak, coba lagi"));return;}throw e;}
    if(to!=null&&pf.getBoolean("delarc",false))f.delete();
    if(to==null)runOnUiThread(()->new MaterialAlertDialogBuilder(this).setTitle(names.size()+" item").setItems(names.toArray(new String[0]),null).setPositiveButton("Tutup",null).show());});}
  void askPw(final File f,final File to,String msg){
@@ -261,7 +261,7 @@ public class MainActivity extends BaseActivity{
   final TextInputEditText e=new TextInputEditText(til.getContext());e.setSingleLine();
   e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);til.addView(e);til.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
   FrameLayout box=new FrameLayout(this);box.setPadding(Util.dp(this,24),Util.dp(this,8),Util.dp(this,24),0);box.addView(til);
-  new MaterialAlertDialogBuilder(this).setTitle("Sandi 7z").setMessage(msg).setView(box).setNegativeButton("Batal",null)
+  new MaterialAlertDialogBuilder(this).setTitle("Sandi arsip").setMessage(msg).setView(box).setNegativeButton("Batal",null)
    .setNeutralButton("Temukan sandi",(d,w)->crackDialog(f,to))
    .setPositiveButton("Buka",(d,w)->unpack(f,to,e.getText().toString())).show();e.requestFocus();}
  static final String[] PW_COMMON={"123456","password","12345678","qwerty","123456789","12345","1234","111111","1234567","dragon",
@@ -278,10 +278,10 @@ public class MainActivity extends BaseActivity{
    .setNegativeButton("Berhenti",(x,w)->stop.set(true)).show();
   new Thread(()->{
    String found=null;
-   for(String w:PW_COMMON){if(stop.get())break;try{if(Ops.tryPw(f,w)){found=w;break;}}catch(Exception ex){}}
+   for(String w:PW_COMMON){if(stop.get())break;try{if(Ops.tryAnyPw(f,w)){found=w;break;}}catch(Exception ex){}}
    if(found==null)for(int i=0;i<10000&&found==null&&!stop.get();i++){final int fi=i;
     if(i%40==0)runOnUiThread(()->st.setText("Mencoba PIN 4 digit… ("+fi+"/10000)"));
-    try{String w=String.format(Locale.ROOT,"%04d",i);if(Ops.tryPw(f,w)){found=w;break;}}catch(Exception ex){}}
+    try{String w=String.format(Locale.ROOT,"%04d",i);if(Ops.tryAnyPw(f,w)){found=w;break;}}catch(Exception ex){}}
    final String fw=found;final boolean st2=stop.get();
    runOnUiThread(()->{if(d.isShowing())d.dismiss();
     if(fw!=null){snack("Sandi ditemukan: "+fw);unpack(f,to,fw);}
@@ -303,7 +303,7 @@ public class MainActivity extends BaseActivity{
    String found=null;
    for(int i=0;i<1000000&&found==null&&!stop.get();i++){final int fi=i;
     if(i%500==0)runOnUiThread(()->st.setText("Mencoba PIN 6 digit… ("+fi+"/1.000.000)"));
-    try{String w=String.format(Locale.ROOT,"%06d",i);if(Ops.tryPw(f,w)){found=w;break;}}catch(Exception ex){}}
+    try{String w=String.format(Locale.ROOT,"%06d",i);if(Ops.tryAnyPw(f,w)){found=w;break;}}catch(Exception ex){}}
    final String fw=found;final boolean st2=stop.get();
    runOnUiThread(()->{if(d.isShowing())d.dismiss();
     if(fw!=null){snack("Sandi ditemukan: "+fw);unpack(f,to,fw);}

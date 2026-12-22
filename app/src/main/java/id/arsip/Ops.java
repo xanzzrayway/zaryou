@@ -34,11 +34,33 @@ class Ops{
    return true;
   }catch(org.apache.commons.compress.PasswordRequiredException ex){return false;}
   catch(IOException ex){return false;}}
+ static boolean tryPwZip(File a,String pw){
+  try{net.lingala.zip4j.ZipFile zf=new net.lingala.zip4j.ZipFile(a);
+   if(!zf.isEncrypted())return pw.length()==0;
+   zf.setPassword(pw.toCharArray());
+   for(net.lingala.zip4j.model.FileHeader h:zf.getFileHeaders())if(!h.isDirectory()){
+    try(InputStream i=zf.getInputStream(h)){byte[] b=new byte[4096];int t=0,n2;while(t<b.length&&(n2=i.read(b,t,b.length-t))>0)t+=n2;}break;}
+   return true;
+  }catch(Exception e){return false;}}
+ static boolean tryAnyPw(File f,String pw){String n=f.getName().toLowerCase(Locale.ROOT);
+  try{if(n.endsWith(".7z"))return tryPw(f,pw);if(n.matches(".*\\.(zip|apk|jar)"))return tryPwZip(f,pw);}catch(Exception e){}
+  return false;}
+ static void compressZipPw(List<File> src,File dest,String pw)throws Exception{
+  Map<String,File> m=new LinkedHashMap<String,File>();for(File f:src)collect(f,f.getName(),m);boolean ok=false;
+  try{net.lingala.zip4j.ZipFile zf=new net.lingala.zip4j.ZipFile(dest,pw.toCharArray());
+   for(Map.Entry<String,File> e:m.entrySet()){File f=e.getValue();if(!f.isFile())continue;
+    net.lingala.zip4j.model.ZipParameters p=new net.lingala.zip4j.model.ZipParameters();
+    p.setEncryptFiles(true);p.setEncryptionMethod(net.lingala.zip4j.model.enums.EncryptionMethod.AES);
+    p.setAesKeyStrength(net.lingala.zip4j.model.enums.AesKeyStrength.KEY_STRENGTH_256);
+    p.setFileNameInZip(e.getKey());zf.addFile(f,p);}
+   ok=true;}finally{if(!ok)dest.delete();}}
  static void extract(File a,File to,String pw,List<String> names)throws Exception{
   String n=a.getName().toLowerCase(Locale.ROOT);if(to!=null)to.mkdirs();
-  if(n.matches(".*\\.(zip|apk|jar)")){try(ZipFile z=new ZipFile(a)){for(ZipArchiveEntry e:Collections.list(z.getEntries())){
-     if(!z.canReadEntryData(e))throw new IOException("ZIP bersandi atau metodenya belum didukung");
-     if(e.isDirectory())out(to,e.getName(),true,null,names);else if(to==null)names.add(e.getName());else try(InputStream i=z.getInputStream(e)){out(to,e.getName(),false,i,names);}}}}
+  if(n.matches(".*\\.(zip|apk|jar)")){net.lingala.zip4j.ZipFile zf=new net.lingala.zip4j.ZipFile(a);boolean enc=zf.isEncrypted();
+   if(enc){if(pw.length()==0)throw new org.apache.commons.compress.PasswordRequiredException(a.getPath());zf.setPassword(pw.toCharArray());}
+   try{for(net.lingala.zip4j.model.FileHeader h:zf.getFileHeaders()){String nm=h.getFileName();
+    if(h.isDirectory())out(to,nm,true,null,names);else if(to==null)names.add(nm);else try(InputStream i=zf.getInputStream(h)){out(to,nm,false,i,names);}}
+   }catch(net.lingala.zip4j.exception.ZipException ze){if(enc)throw new IOException("Sandi salah atau arsip rusak",ze);throw ze;}}
   else if(n.endsWith(".7z")){try(final SevenZFile z=pw.length()>0?new SevenZFile(a,pw.getBytes("UTF-16LE")):new SevenZFile(a)){SevenZArchiveEntry e;
      while((e=z.getNextEntry())!=null)out(to,e.getName(),e.isDirectory(),new InputStream(){
       public int read()throws IOException{return z.read();}public int read(byte[] b,int o,int l)throws IOException{return z.read(b,o,l);}},names);}}
