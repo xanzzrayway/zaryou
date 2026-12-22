@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -9,7 +11,14 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - run: gradle assembleDebug --no-daemon
-      - run: mkdir -p out && cp app/build/outputs/apk/debug/app-debug.apk out/Arsip.apk
+      - run: gradle assembleDebug -PverCode=${{ github.run_number }} --no-daemon
+      - run: mkdir -p out && cp app/build/outputs/apk/debug/app-debug.apk out/ZCManager.apk
       - uses: actions/upload-artifact@v4
-        with: { name: Arsip-apk, path: out/Arsip.apk }
+        with: { name: ZCManager-apk, path: out/ZCManager.apk }
+      - name: Publish release latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag -y || true
+          gh release create latest out/ZCManager.apk --title "ZC Manager latest" --notes "VERSION:${{ github.run_number }}
+          Build otomatis dari ${{ github.sha }}"

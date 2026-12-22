@@ -2,7 +2,8 @@ plugins { id 'com.android.application' }
 android {
     namespace 'id.arsip'
     compileSdk 34
-    defaultConfig { applicationId 'id.arsip'; minSdk 26; targetSdk 34; versionCode 20; versionName '3.0' }
+    defaultConfig { applicationId 'id.arsip'; minSdk 26; targetSdk 34;
+        versionCode (project.hasProperty('verCode') ? (project.property('verCode') as Integer) : 20); versionName '3.0' }
     signingConfigs { main { storeFile file('../k.jks'); storePassword 'android'; keyAlias 'k'; keyPassword 'android' } }
     buildTypes {
         debug { signingConfig signingConfigs.main }

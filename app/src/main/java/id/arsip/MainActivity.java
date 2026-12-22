@@ -10,6 +10,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator;imp
 import com.google.android.material.textfield.TextInputEditText;import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.transition.platform.MaterialSharedAxis;
 import com.google.android.material.chip.Chip;import com.google.android.material.chip.ChipGroup;
+import android.app.DownloadManager;import android.content.BroadcastReceiver;import android.content.Context;import android.content.IntentFilter;import android.os.Environment;import androidx.core.content.ContextCompat;import androidx.core.content.pm.PackageInfoCompat;
 import java.io.File;import java.text.SimpleDateFormat;import java.util.*;import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends BaseActivity{
@@ -47,7 +48,35 @@ public class MainActivity extends BaseActivity{
  @Override protected void onSaveInstanceState(@NonNull Bundle o){super.onSaveInstanceState(o);o.putString("dir",dir.getPath());}
  @Override protected void onResume(){super.onResume();
   if(themeChanged()){recreate();return;}
-  if(!busy&&sel.isEmpty())load();}
+  if(!busy&&sel.isEmpty())load();
+  if(!checkedUpdate){checkedUpdate=true;checkUpdate();}}
+ boolean checkedUpdate;
+ void checkUpdate(){new Thread(()->{try{
+   Updater.Info r=Updater.check("xanzzrayway","zaryou");
+   long local=PackageInfoCompat.getLongVersionCode(getPackageManager().getPackageInfo(getPackageName(),0));
+   if(r.url!=null&&r.code>local)runOnUiThread(()->showUpdateDialog(r));
+  }catch(Exception e){}}).start();}
+ void showUpdateDialog(final Updater.Info r){
+  String msg=(r.notes==null||r.notes.trim().isEmpty())?"Versi baru sudah tersedia.":r.notes.trim();
+  new MaterialAlertDialogBuilder(this).setTitle("Pembaruan tersedia").setMessage(msg).setCancelable(true)
+   .setNegativeButton("Nanti",null).setPositiveButton("Unduh & Pasang",(d,w)->downloadUpdate(r.url)).show();}
+ void downloadUpdate(String url){try{
+   final DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
+   DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url)).setTitle(getString(R.string.app_name))
+    .setDescription("Mengunduh pembaruan").setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"ZCManager-update.apk")
+    .setMimeType("application/vnd.android.package-archive");
+   final long id=dm.enqueue(req);snack("Mengunduh pembaruan…");
+   BroadcastReceiver br=new BroadcastReceiver(){public void onReceive(Context ctx,Intent it){
+    if(it.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1)!=id)return;
+    try{unregisterReceiver(this);}catch(Exception ex){}
+    Uri apkUri=dm.getUriForDownloadedFile(id);
+    if(apkUri==null){snack("Unduhan gagal");return;}
+    try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(apkUri,"application/vnd.android.package-archive")
+     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION));}
+    catch(Exception ex){snack("Tidak bisa membuka installer");}}};
+   ContextCompat.registerReceiver(this,br,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),ContextCompat.RECEIVER_EXPORTED);
+  }catch(Exception e){snack("Gagal mengunduh: "+e.getMessage());}}
  int lvl(){return pf.getInt("opt",0);}
  boolean an(){return pf.getBoolean("anim",true)&&lvl()<2;}
  void tune(){int[] k={64,128,256,512};Ops.BUF=k[lvl()]*1024;Ops.fast=lvl()>=2;}
