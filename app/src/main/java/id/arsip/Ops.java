@@ -29,8 +29,9 @@ class Ops{
   try(OutputStream o=new FileOutputStream(f)){pipe(in,o);}}
  static boolean tryPw(File a,String pw)throws IOException{
   try(SevenZFile z=pw.length()>0?new SevenZFile(a,pw.getBytes("UTF-16LE")):new SevenZFile(a)){
-   SevenZArchiveEntry e;while((e=z.getNextEntry())!=null){
-    if(!e.isDirectory()){byte[] b=new byte[4096];int t=0,n;while(t<b.length&&(n=z.read(b,t,b.length-t))>0)t+=n;break;}}
+   SevenZArchiveEntry best=null;for(SevenZArchiveEntry e:z.getEntries())if(!e.isDirectory()&&(best==null||e.getSize()<best.getSize()))best=e;
+   if(best==null)return true;
+   try(InputStream in=z.getInputStream(best)){byte[] b=new byte[65536];while(in.read(b)>0){}}
    return true;
   }catch(org.apache.commons.compress.PasswordRequiredException ex){return false;}
   catch(IOException ex){return false;}}
@@ -38,8 +39,10 @@ class Ops{
   try{net.lingala.zip4j.ZipFile zf=new net.lingala.zip4j.ZipFile(a);
    if(!zf.isEncrypted())return pw.length()==0;
    zf.setPassword(pw.toCharArray());
-   for(net.lingala.zip4j.model.FileHeader h:zf.getFileHeaders())if(!h.isDirectory()){
-    try(InputStream i=zf.getInputStream(h)){byte[] b=new byte[4096];int t=0,n2;while(t<b.length&&(n2=i.read(b,t,b.length-t))>0)t+=n2;}break;}
+   net.lingala.zip4j.model.FileHeader best=null;
+   for(net.lingala.zip4j.model.FileHeader h:zf.getFileHeaders())if(!h.isDirectory()&&(best==null||h.getUncompressedSize()<best.getUncompressedSize()))best=h;
+   if(best==null)return true;
+   try(InputStream i=zf.getInputStream(best)){byte[] b=new byte[65536];while(i.read(b)>0){}}
    return true;
   }catch(Exception e){return false;}}
  static boolean tryAnyPw(File f,String pw){String n=f.getName().toLowerCase(Locale.ROOT);
