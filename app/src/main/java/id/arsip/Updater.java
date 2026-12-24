@@ -8,7 +8,8 @@ class Updater{
  static Info check(String owner,String repo)throws Exception{
   URL u=new URL("https://api.github.com/repos/"+owner+"/"+repo+"/releases/latest");
   HttpURLConnection c=(HttpURLConnection)u.openConnection();
-  c.setRequestProperty("Accept","application/vnd.github+json");c.setConnectTimeout(8000);c.setReadTimeout(8000);
+  c.setRequestProperty("Accept","application/vnd.github+json");c.setRequestProperty("User-Agent","ZCManager-App");
+  c.setConnectTimeout(8000);c.setReadTimeout(8000);
   int rc=c.getResponseCode();if(rc!=200)throw new IOException("HTTP "+rc);
   ByteArrayOutputStream bo=new ByteArrayOutputStream();InputStream in=c.getInputStream();byte[] buf=new byte[4096];int n;
   while((n=in.read(buf))>0)bo.write(buf,0,n);in.close();

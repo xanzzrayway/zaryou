@@ -49,34 +49,8 @@ public class MainActivity extends BaseActivity{
  @Override protected void onResume(){super.onResume();
   if(themeChanged()){recreate();return;}
   if(!busy&&sel.isEmpty())load();
-  if(!checkedUpdate){checkedUpdate=true;checkUpdate();}}
+  if(!checkedUpdate){checkedUpdate=true;checkUpdate(false);}}
  boolean checkedUpdate;
- void checkUpdate(){new Thread(()->{try{
-   Updater.Info r=Updater.check("xanzzrayway","zaryou");
-   long local=PackageInfoCompat.getLongVersionCode(getPackageManager().getPackageInfo(getPackageName(),0));
-   if(r.url!=null&&r.code>local)runOnUiThread(()->showUpdateDialog(r));
-  }catch(Exception e){}}).start();}
- void showUpdateDialog(final Updater.Info r){
-  String msg=(r.notes==null||r.notes.trim().isEmpty())?"Versi baru sudah tersedia.":r.notes.trim();
-  new MaterialAlertDialogBuilder(this).setTitle("Pembaruan tersedia").setMessage(msg).setCancelable(true)
-   .setNegativeButton("Nanti",null).setPositiveButton("Unduh & Pasang",(d,w)->downloadUpdate(r.url)).show();}
- void downloadUpdate(String url){try{
-   final DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
-   DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url)).setTitle(getString(R.string.app_name))
-    .setDescription("Mengunduh pembaruan").setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,"ZCManager-update.apk")
-    .setMimeType("application/vnd.android.package-archive");
-   final long id=dm.enqueue(req);snack("Mengunduh pembaruan…");
-   BroadcastReceiver br=new BroadcastReceiver(){public void onReceive(Context ctx,Intent it){
-    if(it.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1)!=id)return;
-    try{unregisterReceiver(this);}catch(Exception ex){}
-    Uri apkUri=dm.getUriForDownloadedFile(id);
-    if(apkUri==null){snack("Unduhan gagal");return;}
-    try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(apkUri,"application/vnd.android.package-archive")
-     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_GRANT_READ_URI_PERMISSION));}
-    catch(Exception ex){snack("Tidak bisa membuka installer");}}};
-   ContextCompat.registerReceiver(this,br,new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),ContextCompat.RECEIVER_EXPORTED);
-  }catch(Exception e){snack("Gagal mengunduh: "+e.getMessage());}}
  int lvl(){return pf.getInt("opt",0);}
  boolean an(){return pf.getBoolean("anim",true)&&lvl()<2;}
  void tune(){int[] k={64,128,256,512};Ops.BUF=k[lvl()]*1024;Ops.fast=lvl()>=2;}
@@ -271,17 +245,26 @@ public class MainActivity extends BaseActivity{
   "charlie","donald","1q2w3e4r","hello","password123","zxcvbnm","1111","2222","9999","0000"};
  void crackDialog(final File f,final File to){
   final AtomicBoolean stop=new AtomicBoolean(false);
-  final TextView st=new TextView(this);st.setText("Menyiapkan…");st.setPadding(Util.dp(this,24),Util.dp(this,16),Util.dp(this,24),Util.dp(this,8));
+  final TextView st=new TextView(this);st.setText("Menyiapkan…");st.setPadding(Util.dp(this,24),Util.dp(this,16),Util.dp(this,24),Util.dp(this,4));
   LinearProgressIndicator p=new LinearProgressIndicator(this);p.setIndeterminate(true);p.setPadding(Util.dp(this,24),0,Util.dp(this,24),Util.dp(this,8));
-  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(st);box.addView(p);
+  final TextView logTv=new TextView(this);logTv.setTypeface(android.graphics.Typeface.MONOSPACE);logTv.setTextSize(11);
+  logTv.setTextColor(Util.color(this,com.google.android.material.R.attr.colorOnSurfaceVariant));
+  LinearLayout logPad=new LinearLayout(this);logPad.setPadding(Util.dp(this,24),0,Util.dp(this,24),Util.dp(this,8));logPad.addView(logTv);
+  final ScrollView logSv=new ScrollView(this);logSv.setLayoutParams(new LinearLayout.LayoutParams(-1,Util.dp(this,160)));logSv.addView(logPad);
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(st);box.addView(p);box.addView(logSv);
   final androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle("Mencari sandi").setView(box).setCancelable(false)
    .setNegativeButton("Berhenti",(x,w)->stop.set(true)).show();
+  final java.util.ArrayDeque<String> logQ=new java.util.ArrayDeque<>();
   new Thread(()->{
    String found=null;
-   for(String w:PW_COMMON){if(stop.get())break;try{if(Ops.tryAnyPw(f,w)){found=w;break;}}catch(Exception ex){}}
+   for(String w:PW_COMMON){if(stop.get())break;
+    logQ.addLast("coba: "+w);if(logQ.size()>300)logQ.pollFirst();final String snap=String.join("\n",logQ);
+    runOnUiThread(()->{logTv.setText(snap);logSv.post(()->logSv.fullScroll(View.FOCUS_DOWN));});
+    boolean ok;try{ok=Ops.tryAnyPw(f,w);}catch(Exception ex){ok=false;}if(ok){found=w;break;}}
    if(found==null)for(int i=0;i<10000&&found==null&&!stop.get();i++){final int fi=i;
-    if(i%40==0)runOnUiThread(()->st.setText("Mencoba PIN 4 digit… ("+fi+"/10000)"));
-    try{String w=String.format(Locale.ROOT,"%04d",i);if(Ops.tryAnyPw(f,w)){found=w;break;}}catch(Exception ex){}}
+    String w=String.format(Locale.ROOT,"%04d",i);logQ.addLast("coba: "+w);if(logQ.size()>300)logQ.pollFirst();
+    if(i%20==0){final String snap=String.join("\n",logQ);runOnUiThread(()->{st.setText("Mencoba PIN 4 digit… ("+fi+"/10000)");logTv.setText(snap);logSv.post(()->logSv.fullScroll(View.FOCUS_DOWN));});}
+    boolean ok;try{ok=Ops.tryAnyPw(f,w);}catch(Exception ex){ok=false;}if(ok){found=w;break;}}
    final String fw=found;final boolean st2=stop.get();
    runOnUiThread(()->{if(d.isShowing())d.dismiss();
     if(fw!=null){snack("Sandi ditemukan: "+fw);unpack(f,to,fw);}
@@ -294,16 +277,22 @@ public class MainActivity extends BaseActivity{
    .setNegativeButton("Batal",null).setPositiveButton("Lanjutkan",(d,w)->crackLonger(f,to)).show();}
  void crackLonger(final File f,final File to){
   final AtomicBoolean stop=new AtomicBoolean(false);
-  final TextView st=new TextView(this);st.setText("Menyiapkan…");st.setPadding(Util.dp(this,24),Util.dp(this,16),Util.dp(this,24),Util.dp(this,8));
+  final TextView st=new TextView(this);st.setText("Menyiapkan…");st.setPadding(Util.dp(this,24),Util.dp(this,16),Util.dp(this,24),Util.dp(this,4));
   LinearProgressIndicator p=new LinearProgressIndicator(this);p.setIndeterminate(true);p.setPadding(Util.dp(this,24),0,Util.dp(this,24),Util.dp(this,8));
-  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(st);box.addView(p);
+  final TextView logTv=new TextView(this);logTv.setTypeface(android.graphics.Typeface.MONOSPACE);logTv.setTextSize(11);
+  logTv.setTextColor(Util.color(this,com.google.android.material.R.attr.colorOnSurfaceVariant));
+  LinearLayout logPad=new LinearLayout(this);logPad.setPadding(Util.dp(this,24),0,Util.dp(this,24),Util.dp(this,8));logPad.addView(logTv);
+  final ScrollView logSv=new ScrollView(this);logSv.setLayoutParams(new LinearLayout.LayoutParams(-1,Util.dp(this,160)));logSv.addView(logPad);
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(st);box.addView(p);box.addView(logSv);
   final androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle("Mencari sandi").setView(box).setCancelable(false)
    .setNegativeButton("Berhenti",(x,w)->stop.set(true)).show();
+  final java.util.ArrayDeque<String> logQ=new java.util.ArrayDeque<>();
   new Thread(()->{
    String found=null;
    for(int i=0;i<1000000&&found==null&&!stop.get();i++){final int fi=i;
-    if(i%500==0)runOnUiThread(()->st.setText("Mencoba PIN 6 digit… ("+fi+"/1.000.000)"));
-    try{String w=String.format(Locale.ROOT,"%06d",i);if(Ops.tryAnyPw(f,w)){found=w;break;}}catch(Exception ex){}}
+    String w=String.format(Locale.ROOT,"%06d",i);logQ.addLast("coba: "+w);if(logQ.size()>300)logQ.pollFirst();
+    if(i%200==0){final String snap=String.join("\n",logQ);runOnUiThread(()->{st.setText("Mencoba PIN 6 digit… ("+fi+"/1.000.000)");logTv.setText(snap);logSv.post(()->logSv.fullScroll(View.FOCUS_DOWN));});}
+    boolean ok;try{ok=Ops.tryAnyPw(f,w);}catch(Exception ex){ok=false;}if(ok){found=w;break;}}
    final String fw=found;final boolean st2=stop.get();
    runOnUiThread(()->{if(d.isShowing())d.dismiss();
     if(fw!=null){snack("Sandi ditemukan: "+fw);unpack(f,to,fw);}
